@@ -1,0 +1,18 @@
+{
+	"node": "@lobstrio/n8n-nodes-lobstr.lobstrIo",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Data & Storage", "Sales", "Marketing & Content"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://docs.lobstr.io/authentication"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/lobstrio/n8n-nodes-lobstr#readme"
+			}
+		]
+	}
+}

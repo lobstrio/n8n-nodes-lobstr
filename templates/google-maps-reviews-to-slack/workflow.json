@@ -1,0 +1,556 @@
+{
+  "name": "Get new Google Maps reviews of your places in Slack with lobstr.io",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Get new Google Maps reviews of your places in Slack\n\n### How it works\nEvery morning, this workflow reads the newest Google Maps reviews of the places you list, through lobstr.io, and posts each new one in a Slack channel. It suits a restaurant group, a franchise, or an agency that watches its clients' locations.\n\nFor each place, lobstr.io returns the 20 newest reviews for 1 credit. The workflow keeps the reviews of the last few days, skips the ones it already posted, and writes a message with the stars, the text, Google's translation when the review is in another language, the author and a link. A low rating with no reply from the owner is posted as an alert, so someone answers it. If a place cannot be read, a message says which one and why.\n\n### Setup\n1. On a self-hosted n8n, install the community node `@lobstrio/n8n-nodes-lobstr` from **Settings > Community nodes** ([installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/)). Tested with version 0.1.2 on n8n 2.50.6.\n2. Create a **lobstr.io API** credential with the key from your lobstr.io [API page](https://app.lobstr.io/dashboard/api).\n3. Create a Slack credential with a bot token that has the `chat:write` scope, and invite the bot to your channel.\n4. In **Settings**, list your places (a Google place id, or the link of the place's page on Google Maps), the channel and the thresholds.\n5. Run the workflow once, then activate it.\n\n### Customization\nChange the schedule, the alert threshold or the Slack messages. Read Yelp or TripAdvisor reviews with another lobstr.io operation.",
+        "height": 620,
+        "width": 560
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -300
+      ],
+      "id": "28cdabdc-4307-586c-9ff9-6fcac34d10c6",
+      "name": "Overview note"
+    },
+    {
+      "parameters": {
+        "content": "## Places and settings\nList your places, the Slack channel and the thresholds in **Settings**. Each place becomes one item, read once per run.",
+        "height": 620,
+        "width": 640,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
+      ],
+      "id": "de94bfcc-02c1-53f9-9618-c2ae432a8aa3",
+      "name": "Places and settings note"
+    },
+    {
+      "parameters": {
+        "content": "## Read the newest reviews\nOne lobstr.io call per place: the 20 newest reviews for 1 credit. Reviews older than max_age_days, or already posted, are dropped. A place that fails is reported in Slack.",
+        "height": 620,
+        "width": 680,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -300
+      ],
+      "id": "6b41d0ef-a652-52fb-b735-237db1d2f7d5",
+      "name": "Reading note"
+    },
+    {
+      "parameters": {
+        "content": "## Post to Slack\nA rating at or below low_rating with no owner reply is posted as an alert. Every other new review is posted as it is.",
+        "height": 620,
+        "width": 720,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -300
+      ],
+      "id": "789c5232-50f2-54fa-8f0f-5c2404c833d4",
+      "name": "Slack note"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ec401e8f-f0fe-5831-aa58-aea6cc02aff1",
+      "name": "Every morning at 8"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "06cfcf86-b7f2-5f15-90e8-29c925fd15b7",
+              "name": "places",
+              "value": "[{\"name\": \"Franklin Barbecue\", \"place\": \"ChIJM8w7rqS1RIYRhEz2-KuoqzE\"}, {\"name\": \"Joe's Pizza\", \"place\": \"ChIJ8Q2WSpJZwokRQz-bYYgEskM\"}]",
+              "type": "array"
+            },
+            {
+              "id": "3526a5f0-024d-5eeb-ada0-bb85043fe641",
+              "name": "slack_channel",
+              "value": "#google-reviews",
+              "type": "string"
+            },
+            {
+              "id": "c7e3ae5d-cd3f-51dd-a3f8-06661a2ee893",
+              "name": "max_age_days",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "97d862cf-d1f9-56ab-a368-25cfd940dcbb",
+              "name": "low_rating",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "4c4e4e69-5cea-509d-bad6-7781429f6a19",
+              "name": "language",
+              "value": "en",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "526ee67f-ff22-54b7-ba0a-1d6e77d103a3",
+      "name": "Settings"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "places",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "id": "0b1a5955-9f52-530e-bc4e-04d1987be726",
+      "name": "One item per place"
+    },
+    {
+      "parameters": {
+        "operationId": {
+          "__rl": true,
+          "value": "google_maps/reviews/list",
+          "mode": "list",
+          "cachedResultName": "Google Maps: List reviews (1 credit a call)",
+          "cachedResultUrl": "https://www.lobstr.io/store/google_maps/reviews/list"
+        },
+        "operationOptions": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "place": "={{ $json.place }}",
+            "sort": "newest",
+            "language": "={{ $('Settings').first().json.language }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "place",
+              "displayName": "place",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sort",
+              "displayName": "sort",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "options",
+              "removed": false,
+              "options": [
+                {
+                  "name": "newest",
+                  "value": "newest"
+                },
+                {
+                  "name": "relevant",
+                  "value": "relevant"
+                },
+                {
+                  "name": "highest",
+                  "value": "highest"
+                },
+                {
+                  "name": "lowest",
+                  "value": "lowest"
+                }
+              ],
+              "defaultValue": "newest"
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": false,
+              "defaultValue": "en"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "limit": 20,
+        "options": {
+          "fields": [
+            "id",
+            "rating.value",
+            "text",
+            "translation.text",
+            "published_at",
+            "author.name",
+            "owner_reply.text",
+            "url"
+          ]
+        }
+      },
+      "type": "@lobstrio/n8n-nodes-lobstr.lobstrIo",
+      "typeVersion": 1,
+      "position": [
+        700,
+        0
+      ],
+      "id": "0e1e18ae-bf1a-5f19-8869-0a1a67bf1cb5",
+      "name": "Read the newest reviews",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5ed8a0ed-9db2-5b0e-a5ca-7fbda3cc370d",
+              "leftValue": "={{ $json.published_at }}",
+              "rightValue": "={{ $now.minus($('Settings').first().json.max_age_days, 'days').toISO() }}",
+              "operator": {
+                "type": "dateTime",
+                "operation": "after"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        -100
+      ],
+      "id": "9418716f-29b1-5125-bf6f-c7f62765545d",
+      "name": "Keep recent reviews"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        -100
+      ],
+      "id": "585a0787-ec93-5fbd-9ba4-6209f4d98bb1",
+      "name": "Skip reviews already posted"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.slack_channel }}"
+        },
+        "text": "=:warning: lobstr.io could not read the reviews of *{{ $('One item per place').item.json.name }}*: {{ $json.error }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        940,
+        160
+      ],
+      "id": "ae79b309-5e4c-59b7-a621-cb8de5864941",
+      "name": "Report a place that failed",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2215a01a-ed8b-5ccb-840d-a6ea0546784a",
+              "name": "place_name",
+              "value": "={{ $('One item per place').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "2cc24cbc-038c-5217-ba5d-2219514d98dd",
+              "name": "rating",
+              "value": "={{ $json.rating.value }}",
+              "type": "number"
+            },
+            {
+              "id": "390bbd18-70ab-5e21-9956-0e3da71b6a64",
+              "name": "stars",
+              "value": "={{ '★'.repeat($json.rating.value) + '☆'.repeat(5 - $json.rating.value) }}",
+              "type": "string"
+            },
+            {
+              "id": "801b6cff-bd1d-52a5-beeb-667205c6c1d5",
+              "name": "body",
+              "value": "={{ (() => {\n  const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n  const cut = s => (s.length > 700 ? s.slice(0, 700) + '...' : s);\n  const lines = [$json.text ? '> ' + esc(cut($json.text)).replaceAll('\\n', '\\n> ') : '_A rating with no text._'];\n  if ($json.translation?.text) lines.push('_Google translation:_ ' + esc(cut($json.translation.text)));\n  return lines.join('\\n');\n})() }}",
+              "type": "string"
+            },
+            {
+              "id": "fce1a2a5-d956-59b1-91a3-7d0b96d22fac",
+              "name": "footer",
+              "value": "={{ $json.author.name.replaceAll('<', '&lt;') + ' · ' + DateTime.fromISO($json.published_at).toFormat('LLL d, yyyy') + ($json.url ? ' · <' + $json.url + '|Open on Google Maps>' : '') }}",
+              "type": "string"
+            },
+            {
+              "id": "321ae4cd-d9b7-5e0c-ae62-a37eb6a250c2",
+              "name": "needs_reply",
+              "value": "={{ $json.rating.value <= $('Settings').first().json.low_rating && !$json.owner_reply?.text }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1420,
+        -100
+      ],
+      "id": "ae7770ba-dea2-5e77-82a3-fae92cc0016b",
+      "name": "Write the message"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cbefb37f-ec11-5d84-ab43-d55d45649941",
+              "leftValue": "={{ $json.needs_reply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1640,
+        -100
+      ],
+      "id": "e4abcc18-2b8e-5721-bcf4-3fcd7631cc47",
+      "name": "Low rating with no reply?"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.slack_channel }}"
+        },
+        "text": "=:rotating_light: *{{ $json.place_name }}* got a {{ $json.rating }}-star review with no reply yet\n{{ $json.stars }}\n{{ $json.body }}\n{{ $json.footer }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1880,
+        -200
+      ],
+      "id": "5625febd-c077-50ce-a1bb-dcb4cff47235",
+      "name": "Alert: answer this review",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.slack_channel }}"
+        },
+        "text": "={{ $json.stars }}  *{{ $json.place_name }}*\n{{ $json.body }}\n{{ $json.footer }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1880,
+        0
+      ],
+      "id": "3d74957b-3208-5a39-aec7-9e20f86ee4ed",
+      "name": "Post the new review",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Every morning at 8": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "One item per place",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per place": {
+      "main": [
+        [
+          {
+            "node": "Read the newest reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the newest reviews": {
+      "main": [
+        [
+          {
+            "node": "Keep recent reviews",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report a place that failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep recent reviews": {
+      "main": [
+        [
+          {
+            "node": "Skip reviews already posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip reviews already posted": {
+      "main": [
+        [
+          {
+            "node": "Write the message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the message": {
+      "main": [
+        [
+          {
+            "node": "Low rating with no reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Low rating with no reply?": {
+      "main": [
+        [
+          {
+            "node": "Alert: answer this review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post the new review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
