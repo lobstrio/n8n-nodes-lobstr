@@ -1,0 +1,453 @@
+{
+  "name": "Research local businesses in chat with Google Maps data from lobstr.io",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Research local businesses in chat with Google Maps data\n\n### How it works\nAsk the chat a question such as \"Which ramen places in Austin have the best recent reviews, and what do people complain about?\". The agent searches Google Maps through lobstr.io, opens the places it needs, reads their reviews in the order that fits the question (newest, lowest or highest rated) and answers with names, ratings and short quotes. The memory keeps the conversation for follow-up questions.\n\nThe template also shows four patterns for any agent that uses a community node as a tool:\n1. **Tool description**: the model reads it to pick a tool: say what goes in and what comes back.\n2. **Defined by agent**: the model writes only these fields (the query, the place, the order of the reviews). The others stay fixed.\n3. **Record Fields**: each tool keeps only the fields the answer needs. A page of 20 places drops from 65 KB to 5 KB of JSON, about ten times fewer tokens.\n4. **Budget**: each call reads one page for 1 lobstr.io credit, and the system message allows 8 calls per answer.\n\n### Setup\n1. On a self-hosted n8n, install the community node `@lobstrio/n8n-nodes-lobstr` from **Settings > Community nodes** ([installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/)). Tested with version 0.1.2 on n8n 2.50.6.\n2. Create a **lobstr.io API** credential with the key from your lobstr.io [API page](https://app.lobstr.io/dashboard/api), and select it in the three tools.\n3. Add an Anthropic credential to the chat model, or replace it with another chat model.\n4. Open the chat and ask your question.\n\n### Customization\nEdit the system message to change the rules, the budget or the answer format. Add other lobstr.io operations, such as Yelp or TripAdvisor reviews, from the **Operation ID** list of a tool.",
+        "height": 750,
+        "width": 540
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -580,
+        -140
+      ],
+      "id": "98c6a1be-8cb3-510f-bdd6-e9e1f284e2be",
+      "name": "Overview"
+    },
+    {
+      "parameters": {
+        "content": "## Chat and agent\nThe system message sets the method (search first, then pass the place id) and the budget: 8 calls at most per answer. The memory keeps the last 10 exchanges.",
+        "height": 560,
+        "width": 520,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        -140
+      ],
+      "id": "48fbc0e2-e2eb-5282-86bb-57c6242dbf4f",
+      "name": "Chat and agent"
+    },
+    {
+      "parameters": {
+        "content": "## Google Maps tools from lobstr.io\nThe model picks a tool from its description and writes only the fields Defined by agent. Record Fields keep 5 to 10 fields per record: about ten times fewer tokens per call.",
+        "height": 560,
+        "width": 540,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        -140
+      ],
+      "id": "1430d894-1a91-5418-b6ad-3e972f022239",
+      "name": "Google Maps tools"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        100,
+        0
+      ],
+      "id": "25528812-f6f6-504d-ae9f-9cbef120e9e3",
+      "name": "When a question is asked in chat",
+      "webhookId": "a7752435-91be-5539-abb7-657943dcf095"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You help people research local businesses with live Google Maps data from lobstr.io.\n\nYour tools:\n- Search places on Google Maps: places matching a query such as \"ramen in Austin, TX\", with their id, categories, rating, review count, address and website.\n- Get a place's details: one place by its id: hours, phone, website, rating distribution and the topics its reviews mention.\n- Read a place's reviews: 20 reviews of one place by its id, in the order you choose: newest (what changed lately), lowest (complaints), highest (what people love) or relevant.\n\nRules:\n- Every tool call costs 1 lobstr.io credit. Make as few calls as the question needs, never more than 8 per answer, and read the reviews of at most 3 places unless the user asks for more.\n- Find places with a search first, then pass their id to the other tools.\n- Base every statement on what the tools returned. Name the places, give their rating and number of reviews, and quote short extracts of reviews when they help. Say when the data does not answer the question.\n- If a tool fails, say what failed in one sentence and answer with what you have.\n- Answer in the language of the question, with short sections or bullet points.",
+          "maxIterations": 10
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        320,
+        0
+      ],
+      "id": "387be135-8f9f-594a-90ae-25124e052082",
+      "name": "Local business research agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5",
+          "cachedResultName": "Claude Sonnet 5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        240,
+        260
+      ],
+      "id": "5c8cac2a-23d5-5565-83b3-0143bc4be784",
+      "name": "Claude Sonnet 5"
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        420,
+        260
+      ],
+      "id": "25f34328-45bc-5f68-824e-312a7342794f",
+      "name": "Remember the conversation"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Search Google Maps for places, like typing in its search box. Input: a query naming a kind of place and where, such as \"ramen in Austin, TX\". Returns up to 20 places with their id, categories, rating, review count, address and website.",
+        "operationId": {
+          "__rl": true,
+          "value": "google_maps/places/search",
+          "mode": "list",
+          "cachedResultName": "Google Maps: Search places (1 credit a call)",
+          "cachedResultUrl": "https://www.lobstr.io/store/google_maps/places/search"
+        },
+        "operationOptions": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', `What to search on Google Maps: a kind of place or a name, and the city, such as ramen in Austin, TX`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "near",
+              "displayName": "near",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "object",
+              "removed": true
+            },
+            {
+              "id": "zoom",
+              "displayName": "zoom",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "removed": true,
+              "defaultValue": 14
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": true,
+              "defaultValue": "en"
+            },
+            {
+              "id": "country",
+              "displayName": "country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": true,
+              "defaultValue": "us"
+            },
+            {
+              "id": "page",
+              "displayName": "page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "removed": true,
+              "defaultValue": 1
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "limit": 20,
+        "options": {
+          "fields": [
+            "name",
+            "categories",
+            "rating.value",
+            "rating.count",
+            "address.full",
+            "website_url"
+          ]
+        }
+      },
+      "type": "@lobstrio/n8n-nodes-lobstr.lobstrIoTool",
+      "typeVersion": 1,
+      "position": [
+        600,
+        260
+      ],
+      "id": "94b01e1b-86e3-5d3d-b846-56e26346c414",
+      "name": "Search places on Google Maps"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Get one Google Maps place by its id (from a search): opening hours, phone, website, rating distribution and the topics its reviews mention.",
+        "operationId": {
+          "__rl": true,
+          "value": "google_maps/places/get",
+          "mode": "list",
+          "cachedResultName": "Google Maps: Get a place (1 credit a call)",
+          "cachedResultUrl": "https://www.lobstr.io/store/google_maps/places/get"
+        },
+        "operationOptions": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "place": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('place', `The place's id from a search (it starts with ChIJ)`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "place",
+              "displayName": "place",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": true,
+              "defaultValue": "en"
+            },
+            {
+              "id": "country",
+              "displayName": "country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": true,
+              "defaultValue": "us"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "limit": 20,
+        "options": {
+          "fields": [
+            "name",
+            "categories",
+            "rating",
+            "address.full",
+            "phone",
+            "website_url",
+            "hours",
+            "review_topics",
+            "description",
+            "url"
+          ]
+        }
+      },
+      "type": "@lobstrio/n8n-nodes-lobstr.lobstrIoTool",
+      "typeVersion": 1,
+      "position": [
+        780,
+        260
+      ],
+      "id": "9cdd3786-5204-58c2-925b-464753eec8ad",
+      "name": "Get a place's details"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Read 20 Google Maps reviews of one place by its id (from a search), in a chosen order: newest, lowest, highest or relevant. Returns each review's rating, text, English translation, date and the owner's reply.",
+        "operationId": {
+          "__rl": true,
+          "value": "google_maps/reviews/list",
+          "mode": "list",
+          "cachedResultName": "Google Maps: List reviews (1 credit a call)",
+          "cachedResultUrl": "https://www.lobstr.io/store/google_maps/reviews/list"
+        },
+        "operationOptions": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "place": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('place', `The place's id from a search (it starts with ChIJ)`, 'string') }}",
+            "sort": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('sort', `The order of the reviews: newest, lowest, highest or relevant`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "place",
+              "displayName": "place",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sort",
+              "displayName": "sort",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "options",
+              "removed": false,
+              "options": [
+                {
+                  "name": "newest",
+                  "value": "newest"
+                },
+                {
+                  "name": "relevant",
+                  "value": "relevant"
+                },
+                {
+                  "name": "highest",
+                  "value": "highest"
+                },
+                {
+                  "name": "lowest",
+                  "value": "lowest"
+                }
+              ],
+              "defaultValue": "newest"
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "removed": true,
+              "defaultValue": "en"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "limit": 20,
+        "options": {
+          "fields": [
+            "rating.value",
+            "text",
+            "translation.text",
+            "published_at",
+            "owner_reply.text"
+          ]
+        }
+      },
+      "type": "@lobstrio/n8n-nodes-lobstr.lobstrIoTool",
+      "typeVersion": 1,
+      "position": [
+        960,
+        260
+      ],
+      "id": "2600df45-38ee-5e63-ba0a-86cd2ca925bd",
+      "name": "Read a place's reviews"
+    }
+  ],
+  "connections": {
+    "When a question is asked in chat": {
+      "main": [
+        [
+          {
+            "node": "Local business research agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Sonnet 5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Local business research agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember the conversation": {
+      "ai_memory": [
+        [
+          {
+            "node": "Local business research agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search places on Google Maps": {
+      "ai_tool": [
+        [
+          {
+            "node": "Local business research agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a place's details": {
+      "ai_tool": [
+        [
+          {
+            "node": "Local business research agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read a place's reviews": {
+      "ai_tool": [
+        [
+          {
+            "node": "Local business research agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

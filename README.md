@@ -1,88 +1,79 @@
-> [!WARNING]
-> **Archived on 26 November 2026.** This node runs API v1 squids and still installs from npm. For new workflows, call the [API v2](https://docs.lobstr.io) from n8n's HTTP Request node: one call per operation, JSON back in seconds.
-
 # @lobstrio/n8n-nodes-lobstr
 
-This is an n8n community node for [lobstr.io](https://www.lobstr.io) — a cloud web scraping platform. It lets you run scrapers (squids), manage tasks and runs, fetch structured results, and trigger workflows when runs finish.
+The [lobstr.io](https://www.lobstr.io) node for [n8n](https://n8n.io): structured data from websites in your workflows and your AI agents. Places and their reviews on Google Maps, homes on Airbnb, hotels on Booking.com, reviews on TripAdvisor and Yelp, listings, news, posts and profiles on X, the contacts on a company's website, and more each week. One call returns one page of records as JSON, with the same fields every time.
 
-[n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/reference/license/) workflow automation platform.
-
-[Installation](#installation)
-[Credentials](#credentials)
-[Operations](#operations)
-[Trigger](#trigger)
-[Example: scrape and get results](#example-scrape-and-get-results)
-[Compatibility](#compatibility)
-[Resources](#resources)
+- [Installation](#installation)
+- [Credentials](#credentials)
+- [Operations](#operations)
+- [How a run works](#how-a-run-works)
+- [Use it as an AI agent tool](#use-it-as-an-ai-agent-tool)
+- [Example](#example)
+- [Compatibility](#compatibility)
+- [Updating from 0.1.x](#updating-from-01x)
+- [Resources](#resources)
 
 ## Installation
 
-Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
+In n8n, open **Settings > Community Nodes**, select **Install**, and enter `@lobstrio/n8n-nodes-lobstr`. See n8n's [community nodes installation guide](https://docs.n8n.io/integrations/community-nodes/installation/).
 
-For self-hosted n8n: **Settings → Community Nodes → Install**, then enter `@lobstrio/n8n-nodes-lobstr`.
+If `@lobstrio/n8n-nodes-lobstr-io` is installed, uninstall it first: it is the same node under its former name, and both define the **lobstr.io API** credential.
 
 ## Credentials
 
-1. Get your API key from the [API menu](https://app.lobstr.io/dashboard/api) in your lobstr.io dashboard.
-2. In n8n, create new **lobstr.io API** credentials and paste the key.
+1. Create a lobstr.io account and copy your API key from the [API page](https://app.lobstr.io/dashboard/api) of the app.
+2. In n8n, create a **lobstr.io API** credential and paste the key in **API Key**.
 
-The credential is verified against the lobstr.io API when you save it.
+n8n sends it as `Authorization: Bearer <key>` and checks it against `GET /v2/balance`, which costs nothing. See [Authentication](https://docs.lobstr.io/authentication).
 
 ## Operations
 
-### lobstr.io node
+| Resource | Operation | What it does |
+|---|---|---|
+| Operation | **Run** | Runs one operation of the [catalog](https://api.lobstr.io/v2/catalog.md) (`POST /v2/run`) and returns its records: one page, or every page. |
+| Operation | **Get** | An operation's options, the fields of its records, its price and its pagination. |
+| Operation | **Get Many** | Searches the catalog for the operations that return the data you need ("reviews of a restaurant on google maps"). |
+| Account | **Get Balance** | The credits your account can spend, and its plan. |
+| Feedback | **Send** | Tells lobstr.io's team what went wrong or what you need: a failed call, a missing field or operation. Free. |
 
-| Resource | Operations |
-| --- | --- |
-| **Crawler** | Get, Get Many, Get Parameters |
-| **Squid** | Create, Delete, Empty, Get, Get Many, Update |
-| **Task** | Create (add tasks), Delete, Get Many |
-| **Run** | Abort, Get, Get Many, Start, Start and Get Results |
-| **Result** | Get Results (by squid or by run) |
-| **User** | Get Balance, Get Profile |
+An operation is named `source/resource/verb`: `google_maps/places/search`, `google_maps/reviews/list`, `airbnb/homes/search`, `x/tweets/search`. **Run** lists them all with their price, and its options appear as fields once you pick one. New operations show up in the list as soon as lobstr.io ships them: the node reads the public catalog.
 
-**Start and Get Results** starts a run, polls until it finishes, and outputs the scraped results as items — the simplest way to scrape synchronously inside a workflow. For long runs, prefer **Start** + the **lobstr.io Trigger** node.
+## How a run works
 
-## Trigger
+- **One call, one page.** A call returns one page of records (20 Google Maps places, 20 reviews, 18 Airbnb homes...) and costs the credits its operation shows, a page at a time. An empty page and a failed call are free.
+- **Return All / Limit.** With **Limit**, the node reads pages until it has that many records: 20 Google Maps reviews are one call, 50 are three. With **Return All**, it follows `next` to the last page, up to **Max Pages** (100 by default).
+- **Options.** Fill the operation's options as fields, or switch **Define Options** to **Using JSON** and paste them as one object: `{"place": "ChIJM8w7rqS1RIYRhEz2-KuoqzE", "sort": "newest"}`.
+- **Record Fields.** Keep only the fields you need (`name`, `rating.value`, `address.full`): items stay small. `object`, `id` and `position` always come.
+- **Output.** One item per record (default), or one item per page with `results`, `count`, `cost`, `has_more` and `next`.
+- **Concurrency.** Each plan runs a number of calls at once. When they are all busy, lobstr.io answers `429 concurrency_limit` with `retry_after`; the node waits that long and calls again (60 seconds at most; turn **Wait at Concurrency Limit** off to fail at once instead). Every call carries an `Idempotency-Key`, so a call sent again never runs or bills twice.
+- **Errors.** lobstr.io's own message is shown as it is, with the option at fault and a link to the docs.
 
-The **lobstr.io Trigger** node starts a workflow when a squid run event occurs:
+## Use it as an AI agent tool
 
-- `run.done` — run completed successfully
-- `run.error` — run crashed with an error
-- `run.paused` — run paused (e.g. account limits reached)
-- `run.running` — run started or resumed
+The node can be connected to n8n's **AI Agent** as a tool. Give the agent **Get Many** to find the operation, **Get** to read its options and fields, and **Run** with **Define Options: Using JSON** so it can fill the options itself, for instance with `{{ $fromAI('options', 'The operation options as a JSON object', 'json') }}`.
 
-It uses lobstr.io [webhook delivery](https://docs.lobstr.io/docs/configure-webhook-delivery) under the hood. Note that activating the trigger replaces any webhook delivery previously configured on the selected squid.
+lobstr.io also runs a hosted MCP server at `https://api.lobstr.io/v2/mcp`, which n8n's **MCP Client Tool** can use with the same API key (header `Authorization: Bearer <key>`).
 
-## Example: scrape and get results
+## Example
 
-1. **lobstr.io → Squid → Create** — pick a crawler (e.g. Google Maps Search Export) and create a squid.
-2. **lobstr.io → Task → Create** — add tasks (URLs or search parameters, depending on the crawler).
-3. **lobstr.io → Run → Start and Get Results** — run the squid and get the scraped data as items.
+The newest Google Maps reviews of a place, from its name:
 
-Or, event-driven:
-
-1. **lobstr.io Trigger** — select your squid and the `run.done` event.
-2. **lobstr.io → Result → Get Results** — filter by run, using `{{ $json.id }}` from the trigger event.
+1. **lobstr.io: Run**, operation `google_maps/places/get`, options `{"place": "Franklin Barbecue, Austin"}`: one record with the place's `id`, name, phone, website, rating and address (1 credit).
+2. **lobstr.io: Run**, operation `google_maps/reviews/list`, option `place` set to `{{ $json.id }}` and `sort` to `newest`, Limit 50: 50 reviews with their rating, text, date, author and owner reply (3 calls, 3 credits).
 
 ## Compatibility
 
-Requires n8n 1.57.0 or newer and Node.js 20.15 or newer. No runtime dependencies. Tested end-to-end against n8n 2.8.4.
+Tested with n8n 2.50.6 on Node.js 24. No runtime dependencies.
+
+## Updating from 0.1.x
+
+1.0.0 is a new node for lobstr.io's API v2. It replaces the nodes of 0.1.x (**Lobstr** and **Lobstr Trigger**) and their credential: after the update, workflows that use them show them as unknown nodes. Rebuild them with the **lobstr.io** node, or stay on 0.1.3 to keep them as they are.
 
 ## Resources
 
-- [lobstr.io API documentation](https://docs.lobstr.io)
-- [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
-
-## Development
-
-```
-npm install
-npm run build
-npm run lint
-```
-
-To try the nodes locally, follow the [n8n node development guide](https://docs.n8n.io/integrations/creating-nodes/test/run-node-locally/).
+- [lobstr.io API docs](https://docs.lobstr.io)
+- [The catalog of operations](https://api.lobstr.io/v2/catalog.md), each with its options, records and price
+- [Pricing](https://www.lobstr.io/pricing)
+- [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
 
 ## License
 
