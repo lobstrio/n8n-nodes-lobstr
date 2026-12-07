@@ -1,10 +1,10 @@
 {
-  "name": "Get new Google Maps reviews of your places in Slack with lobstr.io",
+  "name": "Get new Google Maps reviews in Slack, with an AI-drafted reply to the bad ones, with lobstr.io",
   "nodes": [
     {
       "parameters": {
-        "content": "## Get new Google Maps reviews of your places in Slack\n\n### How it works\nEvery morning, this workflow reads the newest Google Maps reviews of the places you list, through lobstr.io, and posts each new one in a Slack channel. It suits a restaurant group, a franchise, or an agency that watches its clients' locations.\n\nFor each place, lobstr.io returns the 20 newest reviews for 1 credit. The workflow keeps the reviews of the last few days, skips the ones it already posted, and writes a message with the stars, the text, Google's translation when the review is in another language, the author and a link. A low rating with no reply from the owner is posted as an alert, so someone answers it. If a place cannot be read, a message says which one and why.\n\n### Setup\n1. On a self-hosted n8n, install the community node `@lobstrio/n8n-nodes-lobstr` from **Settings > Community nodes** ([installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/)). Tested with version 0.1.2 on n8n 2.50.6.\n2. Create a **lobstr.io API** credential with the key from your lobstr.io [API page](https://app.lobstr.io/dashboard/api).\n3. Create a Slack credential with a bot token that has the `chat:write` scope, and invite the bot to your channel.\n4. In **Settings**, list your places (a Google place id, or the link of the place's page on Google Maps), the channel and the thresholds.\n5. Run the workflow once, then activate it.\n\n### Customization\nChange the schedule, the alert threshold or the Slack messages. Read Yelp or TripAdvisor reviews with another lobstr.io operation.",
-        "height": 620,
+        "content": "## Get new Google Maps reviews in Slack, with an AI-drafted reply to the bad ones\n\n### How it works\nEvery morning, this workflow reads the newest Google Maps reviews of the places you list, through lobstr.io, and posts each new one in a Slack channel. It suits a restaurant group, a franchise, or an agency that watches its clients' locations.\n\nFor each place, lobstr.io returns the 20 newest reviews for 1 credit. The workflow keeps the reviews of the last few days, skips the ones it already posted, and writes a message with the stars, the text, Google's translation when the review is in another language, the author and a link. A low rating with no reply from the owner goes to Claude, which drafts the owner's answer in the language of the review, and is posted as an alert with that draft, ready to copy into Google. If a place cannot be read, a message says which one and why.\n\n### Setup\n1. On a self-hosted n8n, install the community node `@lobstrio/n8n-nodes-lobstr` from **Settings > Community nodes** ([installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/)). Tested with version 1.0.0 on n8n 2.50.6.\n2. Create a **lobstr.io API** credential with the key from your lobstr.io [API page](https://app.lobstr.io/dashboard/api).\n3. Add an Anthropic credential to **Claude Sonnet 5**, or replace it with another chat model.\n4. Create a Slack credential with a bot token that has the `chat:write` scope, and invite the bot to your channel.\n5. In **Settings**, list your places (a Google place id, or the link of the place's page on Google Maps), the channel and the thresholds.\n6. Run the workflow once, then activate it.\n\n### Customization\nChange the schedule, the alert threshold or the Slack messages. Edit the prompt of **Draft a reply** for your tone, length and signature. Read Yelp or TripAdvisor reviews with another lobstr.io operation.",
+        "height": 760,
         "width": 560
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -19,7 +19,7 @@
     {
       "parameters": {
         "content": "## Places and settings\nList your places, the Slack channel and the thresholds in **Settings**. Each place becomes one item, read once per run.",
-        "height": 620,
+        "height": 760,
         "width": 640,
         "color": 7
       },
@@ -35,7 +35,7 @@
     {
       "parameters": {
         "content": "## Read the newest reviews\nOne lobstr.io call per place: the 20 newest reviews for 1 credit. Reviews older than max_age_days, or already posted, are dropped. A place that fails is reported in Slack.",
-        "height": 620,
+        "height": 760,
         "width": 680,
         "color": 7
       },
@@ -50,9 +50,9 @@
     },
     {
       "parameters": {
-        "content": "## Post to Slack\nA rating at or below low_rating with no owner reply is posted as an alert. Every other new review is posted as it is.",
-        "height": 620,
-        "width": 720,
+        "content": "## Draft a reply, post to Slack\nA rating at or below low_rating with no owner reply goes to Claude, which drafts the owner's answer in the language of the review: the alert carries the review and the draft. Every other new review is posted as it is.",
+        "height": 760,
+        "width": 1120,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -404,7 +404,7 @@
           "mode": "name",
           "value": "={{ $('Settings').first().json.slack_channel }}"
         },
-        "text": "=:rotating_light: *{{ $json.place_name }}* got a {{ $json.rating }}-star review with no reply yet\n{{ $json.stars }}\n{{ $json.body }}\n{{ $json.footer }}",
+        "text": "=:rotating_light: *{{ $('Low rating with no reply?').item.json.place_name }}* got a {{ $('Low rating with no reply?').item.json.rating }}-star review with no reply yet\n{{ $('Low rating with no reply?').item.json.stars }}\n{{ $('Low rating with no reply?').item.json.body }}\n{{ $('Low rating with no reply?').item.json.footer }}\n\n*Suggested reply:*\n{{ $json.text }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
@@ -412,8 +412,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        1880,
-        -200
+        2220,
+        -220
       ],
       "id": "5625febd-c077-50ce-a1bb-dcb4cff47235",
       "name": "Alert: answer this review",
@@ -436,13 +436,47 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        1880,
-        0
+        2220,
+        300
       ],
       "id": "3d74957b-3208-5a39-aec7-9e20f86ee4ed",
       "name": "Post the new review",
       "retryOnFail": true,
       "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You answer Google reviews for {{ $('Low rating with no reply?').item.json.place_name }}. Write the owner's reply to this {{ $('Low rating with no reply?').item.json.rating }}-star review by {{ $('Skip reviews already posted').item.json.author.name }}:\n\n{{ $('Skip reviews already posted').item.json.text || '(a rating with no text)' }}\n\nRules:\n- Reply in the language of the review.\n- 2 to 4 sentences, under 80 words.\n- Thank the reviewer by their first name.\n- Name the problem they describe, without excuses and without arguing.\n- Invite them to get in touch so you can make it right. Promise no refund, discount or anything free.\n- No emojis, no hashtags, no placeholders such as [phone].\n- Sign as the team of {{ $('Low rating with no reply?').item.json.place_name }}, in the language of the reply (in English: \"The team at {{ $('Low rating with no reply?').item.json.place_name }}\").\n\nReturn only the reply.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1880,
+        -220
+      ],
+      "id": "8602815b-d9e6-438a-81eb-8de38b112ccc",
+      "name": "Draft a reply"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5",
+          "cachedResultName": "Claude Sonnet 5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        2000,
+        -60
+      ],
+      "id": "0e32545c-93e0-48ca-af82-6482d02ec3c1",
+      "name": "Claude Sonnet 5"
     }
   ],
   "connections": {
@@ -534,7 +568,7 @@
       "main": [
         [
           {
-            "node": "Alert: answer this review",
+            "node": "Draft a reply",
             "type": "main",
             "index": 0
           }
@@ -543,6 +577,28 @@
           {
             "node": "Post the new review",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft a reply": {
+      "main": [
+        [
+          {
+            "node": "Alert: answer this review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Sonnet 5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft a reply",
+            "type": "ai_languageModel",
             "index": 0
           }
         ]
